@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nebula AI - Lecture Notes Generator</title>
+    <!-- Outfit (headings/body) and JetBrains Mono (monospace areas) Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="app-layout">
+        <!-- Sidebar containing Navigation and Lecture History -->
+        <aside class="sidebar">
+            <div class="brand">
+                <span class="brand-logo">☄️</span>
+                <div class="brand-text">
+                    <h2>Nebula AI</h2>
+                    <p>Lecture Companion</p>
+                </div>
+            </div>
+            
+            <nav class="nav-menu">
+                <button class="nav-item active" data-tab="transcribe-tab">
+                    <span class="nav-icon">🎙️</span> Transcribe
+                </button>
+                <button class="nav-item" data-tab="notes-tab" id="navNotesBtn" disabled>
+                    <span class="nav-icon">📝</span> Notes & Summary
+                </button>
+                <button class="nav-item" data-tab="chat-tab" id="navChatBtn" disabled>
+                    <span class="nav-icon">💬</span> Q&A Chatbot
+                </button>
+                <button class="nav-item" data-tab="study-tab" id="navStudyBtn" disabled>
+                    <span class="nav-icon">🧠</span> Study Center
+                </button>
+                <button class="nav-item" data-tab="map-tab" id="navMapBtn" disabled>
+                    <span class="nav-icon">🗺️</span> Concept Map
+                </button>
+            </nav>
+
+            <div class="history-section">
+                <h3>📜 Lecture History</h3>
+                <div class="history-list" id="historyList">
+                    <p class="empty-history">No saved lectures yet.</p>
+                </div>
+                <button id="saveLectureBtn" class="btn btn-save" disabled>
+                    💾 Save Current Lecture
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Workspace Area -->
+        <main class="workspace">
+            <!-- HEADER -->
+            <header class="workspace-header">
+                <div class="title-area">
+                    <h1 id="currentLectureTitle">Untitled Lecture Workspace</h1>
+                    <p id="lectureMetaText">Upload or record audio to get started</p>
+                </div>
+                <div class="status-indicator">
+                    <span class="status-dot"></span>
+                    <span id="statusText">System Ready</span>
+                </div>
+            </header>
+
+            <!-- TAB CONTAINER -->
+            <div class="tab-container">
+                
+                <!-- TAB 1: TRANSCRIBE -->
+                <section class="tab-content active" id="transcribe-tab">
+                    <div class="glass-panel">
+                        <h2>1. Configure & Load Audio</h2>
+                        
+                        <!-- Hybrid Language Picker -->
+                        <div class="form-group lang-picker-group">
+                            <label for="languageSelect">🗣️ Lecture Language</label>
+                            <select id="languageSelect" class="form-input">
+                                <option value="auto">🌐 Auto-Detect Language</option>
+                                <option value="en-US" selected>🇺🇸 English (US)</option>
+                                <option value="es-ES">🇪🇸 Spanish (Spain)</option>
+                                <option value="hi-IN">🇮🇳 Hindi (India)</option>
+                                <option value="fr-FR">🇫🇷 French (France)</option>
+                                <option value="de-DE">🇩🇪 German (Germany)</option>
+                                <option value="zh-CN">🇨🇳 Chinese (Simplified)</option>
+                            </select>
+                        </div>
+
+                        <!-- ASR Engine Picker -->
+                        <div class="form-group engine-picker-group">
+                            <label for="engineSelect">⚡ Transcription Speed (Engine)</label>
+                            <select id="engineSelect" class="form-input">
+                                <option value="google" selected>⚡ Cloud ASR (Google - Fast, Online)</option>
+                                <option value="whisper">🧠 Local ASR (Whisper - Accurate, Offline)</option>
+                            </select>
+                        </div>
+
+                        <!-- Direct YouTube / Video URL Import -->
+                        <div class="form-group url-import-group">
+                            <label for="videoUrlInput">🔗 Direct YouTube / Video URL Import</label>
+                            <div class="url-input-row">
+                                <input type="url" id="videoUrlInput" placeholder="Paste YouTube or online video link (e.g. https://www.youtube.com/watch?v=...)" class="form-input">
+                                <button id="importUrlBtn" class="btn btn-secondary">Import & Process 🚀</button>
+                            </div>
+                            <div id="urlLoading" class="loading-overlay hidden">
+                                <div class="cosmic-spinner"></div>
+                                <p id="urlLoadingText">Downloading and extracting audio from video stream... Please wait...</p>
+                            </div>
+                        </div>
+
+                        <div class="input-grid">
+                            <!-- File Upload -->
+                            <div id="uploadArea" class="upload-area">
+                                <label for="audioFile" class="upload-label">
+                                    <div class="upload-pulse">📁</div>
+                                    <p>Click or Drag & Drop File</p>
+                                    <small>WAV, MP3, OGG, M4A, MP4, MOV, AVI, MKV, WEBM</small>
+                                </label>
+                                <input type="file" id="audioFile" accept=".wav,.mp3,.ogg,.m4a,.mp4,.mov,.avi,.mkv,.webm" style="display: none;">
+                            </div>
+
+                            <!-- Live Recording -->
+                            <div class="recording-area">
+                                <button id="recordBtn" class="btn btn-record">
+                                    <span class="record-icon">🎤</span> Start Recording
+                                </button>
+                                <button id="stopRecordBtn" class="btn btn-stop hidden">
+                                    🛑 Stop Recording
+                                </button>
+                                <div id="recordingStatus" class="recording-status hidden">
+                                    <span class="recording-dot"></span>
+                                    <span id="recordingTime">00:00</span>
+                                </div>
+                                <!-- Canvas Audio Visualizer -->
+                                <canvas id="audioVisualizer" class="visualizer-canvas" height="60"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- Loaded File Info -->
+                        <div id="fileInfo" class="file-info-badge hidden">
+                            <div><strong>File:</strong> <span id="fileName"></span></div>
+                            <div><strong>Size:</strong> <span id="fileSize"></span></div>
+                            <div><strong>Duration:</strong> <span id="fileDuration"></span>s</div>
+                        </div>
+
+                        <!-- Action Bar -->
+                        <div class="action-bar">
+                            <button id="transcribeBtn" class="btn btn-primary btn-large" disabled>
+                                🚀 Transcribe Audio
+                            </button>
+                        </div>
+
+                        <!-- Transcribing loading indicator -->
+                        <div id="transcribeLoading" class="loading-overlay hidden">
+                            <div class="cosmic-spinner"></div>
+                            <p>Transcribing speech using parallel chunking... Please wait...</p>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- TAB 2: NOTES & SUMMARY -->
+                <section class="tab-content" id="notes-tab">
+                    <div class="notes-grid">
+                        <!-- Transcription Review -->
+                        <div class="glass-panel">
+                            <div class="panel-header">
+                                <h2>📝 Lecture Transcript</h2>
+                                <span class="badge" id="transcriptionWordCount">0 words</span>
+                            </div>
+                            <textarea id="transcriptionText" class="text-area monospace"></textarea>
+                            
+                            <div class="action-bar">
+                                <button id="summarizeBtn" class="btn btn-primary">
+                                    ✨ Generate Summary
+                                </button>
+                                <button id="skipSummaryBtn" class="btn btn-secondary">
+                                    ➡️ Skip Summary
+                                </button>
+                            </div>
+
+                            <div id="summarizeLoading" class="loading-overlay hidden">
+                                <div class="cosmic-spinner"></div>
+                                <p>Analyzing text and generating BART Summary...</p>
+                            </div>
+                        </div>
+
+                        <!-- Summary & Export -->
+                        <div class="glass-panel" id="summaryPanel">
+                            <h2>🤖 AI-Generated Notes</h2>
+                            
+                            <div id="summarySkippedBanner" class="info-banner hidden">
+                                <p>💡 Summarization was skipped. Export will contain the full transcript only.</p>
+                            </div>
+
+                            <div id="summaryContentArea">
+                                <div class="form-group">
+                                    <label for="summaryText">Abstractive Summary</label>
+                                    <textarea id="summaryText" class="text-area"></textarea>
+                                </div>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="lectureTitle">Export Title</label>
+                                <input type="text" id="lectureTitle" placeholder="e.g. Physics 101 - Lecture 1" class="form-input">
+                            </div>
+
+                            <div class="export-options">
+                                <h3>PDF Formatting Options</h3>
+                                <div class="option-row">
+                                    <label class="radio-label">
+                                        <input type="radio" id="exportFull" name="exportType" value="full" checked>
+                                        <span>Full Report (Transcript + Summary)</span>
+                                    </label>
+                                    <label class="radio-label">
+                                        <input type="radio" id="exportSummary" name="exportType" value="summary">
+                                        <span>Summary Only</span>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <div class="action-bar">
+                                <button id="downloadPdfBtn" class="btn btn-success btn-large">
+                                    📥 Download Lecture PDF
+                                </button>
+                                <button id="copyTextBtn" class="btn btn-secondary">
+                                    📋 Copy Summary
+                                </button>
+                            </div>
+
+                            <div id="downloadLoading" class="loading-overlay hidden">
+                                <div class="cosmic-spinner"></div>
+                                <p>Structuring PDF document...</p>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- TAB 3: Q&A CHATBOT -->
+                <section class="tab-content" id="chat-tab">
+                    <div class="glass-panel chat-container">
+                        <h2>💬 Lecture Assistant (RAG Chat)</h2>
+                        <p class="panel-subtitle">Ask questions directly about this lecture. The assistant uses context retrieval to pinpoint answers.</p>
+                        
+                        <div class="chat-feed" id="chatFeed">
+                            <div class="chat-message bot">
+                                <div class="message-bubble">
+                                    Hello! I am your AI lecture assistant. Ask me anything about the transcription of this lecture!
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="chat-input-row">
+                            <input type="text" id="chatInput" placeholder="Ask a question about the lecture (e.g. 'What is the main algorithm discussed?')..." class="form-input">
+                            <button id="sendChatBtn" class="btn btn-primary">Send 🚀</button>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- TAB 4: STUDY CENTER -->
+                <section class="tab-content" id="study-tab">
+                    <div class="study-layout">
+                        <!-- Left Panel: Trigger and Navigation -->
+                        <div class="glass-panel study-nav-panel">
+                            <h2>🧠 Study Center</h2>
+                            <p>Generate interactive study materials directly from your transcript.</p>
+                            <button id="generateStudyBtn" class="btn btn-primary btn-large">
+                                ⚡ Generate Study Materials
+                            </button>
+
+                            <div class="study-tabs hidden" id="studyTabs">
+                                <button class="study-tab-btn active" data-subtab="flashcards-subtab">🎴 Flashcards</button>
+                                <button class="study-tab-btn" data-subtab="quiz-subtab">📝 Quiz Mode</button>
+                            </div>
+
+                            <div id="studyLoading" class="loading-overlay hidden">
+                                <div class="cosmic-spinner"></div>
+                                <p>Extracting key terminologies and formulating study questions...</p>
+                            </div>
+                        </div>
+
+                        <!-- Right Panel: Interactive Elements -->
+                        <div class="glass-panel study-interactive-panel">
+                            
+                            <div id="studyPlaceholder" class="placeholder-msg">
+                                <p>Click "Generate Study Materials" to build quizzes and flashcards for this lecture.</p>
+                            </div>
+
+                            <!-- Sub-tab 1: Flashcards -->
+                            <div class="study-subcontent hidden" id="flashcards-subtab">
+                                <div class="flashcard-container">
+                                    <div class="flashcard" id="flashcard">
+                                        <div class="flashcard-inner">
+                                            <div class="flashcard-front">
+                                                <p id="cardFrontText">Concept question appears here</p>
+                                                <span class="click-hint">🔄 Click to Flip</span>
+                                            </div>
+                                            <div class="flashcard-back">
+                                                <p id="cardBackText">Definition appears here</p>
+                                                <span class="click-hint">🔄 Click to Flip</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="flashcard-controls">
+                                    <button id="prevCardBtn" class="btn btn-secondary">◀ Prev</button>
+                                    <span id="cardIndicator">Card 1 of 5</span>
+                                    <button id="nextCardBtn" class="btn btn-secondary">Next ▶</button>
+                                </div>
+                            </div>
+
+                            <!-- Sub-tab 2: Quiz -->
+                            <div class="study-subcontent hidden" id="quiz-subtab">
+                                <div class="quiz-question-container">
+                                    <div class="quiz-progress">
+                                        <span id="quizIndex">Question 1 of 5</span>
+                                        <span id="quizScore">Score: 0</span>
+                                    </div>
+                                    <h3 id="quizQuestionText">Question text here?</h3>
+                                    <div class="quiz-options" id="quizOptions">
+                                        <button class="option-btn">Option 1</button>
+                                        <button class="option-btn">Option 2</button>
+                                        <button class="option-btn">Option 3</button>
+                                        <button class="option-btn">Option 4</button>
+                                    </div>
+                                    <div id="quizExplanation" class="explanation-box hidden">
+                                        <h4>💡 Explanation:</h4>
+                                        <p id="explanationText">Why this option is correct...</p>
+                                    </div>
+                                    <div class="quiz-controls">
+                                        <button id="nextQuestionBtn" class="btn btn-primary hidden">Next Question ▶</button>
+                                        <button id="restartQuizBtn" class="btn btn-secondary hidden">Restart Quiz 🔄</button>
+                                    </div>
+                                </div>
+                            </div>
+
+                        </div>
+                    </div>
+                </section>
+
+                <!-- TAB 5: CONCEPT MAP -->
+                <section class="tab-content" id="map-tab">
+                    <div class="glass-panel">
+                        <div class="panel-header">
+                            <h2>🗺️ Visual Concept Map</h2>
+                            <button id="generateMapBtn" class="btn btn-primary">
+                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width: 1.1rem; height: 1.1rem; vertical-align: middle; margin-right: 6px; display: inline-block;">
+                                    <circle cx="12" cy="12" r="3"></circle>
+                                    <circle cx="19" cy="5" r="2"></circle>
+                                    <circle cx="5" cy="19" r="2"></circle>
+                                    <circle cx="19" cy="19" r="2"></circle>
+                                    <circle cx="5" cy="5" r="2"></circle>
+                                    <line x1="12" y1="12" x2="19" y2="5"></line>
+                                    <line x1="12" y1="12" x2="5" y2="19"></line>
+                                    <line x1="12" y1="12" x2="19" y2="19"></line>
+                                    <line x1="12" y1="12" x2="5" y2="5"></line>
+                                </svg>
+                                Generate Concept Map
+                            </button>
+                        </div>
+                        <p class="panel-subtitle">Visualize lecture structure in a hierarchical topic tree. Click parent nodes to collapse or expand children.</p>
+
+                        <div class="map-container" id="mapContainer">
+                            <div class="placeholder-msg" id="mapPlaceholder">
+                                <p>Click "Generate Concept Map" to parse topics and render the interactive node tree.</p>
+                            </div>
+                            <!-- Tree will be rendered dynamically -->
+                            <div id="conceptTreeMap" class="concept-tree hidden"></div>
+                        </div>
+
+                        <div id="mapLoading" class="loading-overlay hidden">
+                            <div class="cosmic-spinner"></div>
+                            <p>Analyzing semantic structure and compiling tree nodes...</p>
+                        </div>
+                    </div>
+                </section>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- Notification Toast Feed -->
+    <div id="notificationContainer" class="notification-container"></div>
+
+    <script src="script.js"></script>
+</body>
+</html>
